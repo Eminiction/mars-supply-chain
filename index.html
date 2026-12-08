@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mars supply chain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mission-control briefing for a university talk; every number has a source.
+   IDEA: a Mars base drawn as our slide-6 supply chain, with live flows on each unit.
+   PICTURE: Earth, cargo arc, storage, greenhouse, algae, ECLSS, crew, waste – each labelled with live values.
+   COLOUR and TYPE: Mars night, rust ground; deck teal/orange/red; Merriweather + Source Sans 3.
+   LAYOUT: live scene full width with HUD, then verdict + disruptions + design, then reserves/chart, then sources. */
+:root{color-scheme:dark;--bg:#16131a;--panel:#211c24;--line:#3a3139;--ink:#f1ebe6;--mute:#b3a7a3;--sand:#d9822b;--teal:#3f8f8f;--tealL:#6fc3bd;--red:#e0553f;--blue:#5aa0e6;--co2:#e8a33d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Merriweather,Georgia,serif;line-height:1.12;text-wrap:balance;margin:0}
+.band{padding:clamp(16px,2.4vw,32px) max(3vw,14px);max-width:1360px;margin:auto}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(24px,3vw,38px)}
+.top p{margin:4px 0 0;color:var(--mute);max-width:72ch;font-size:15px}
+.clock{text-align:right;font-size:14px;color:var(--mute)}
+.clock b{display:block;font:900 28px Merriweather,serif;color:var(--ink)}
+.scene{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;background:#0e0c13;aspect-ratio:1200/640}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.alert{position:absolute;left:50%;top:4%;transform:translateX(-50%);background:rgba(224,85,63,.94);color:#fff;font-weight:700;padding:6px 18px;border-radius:999px;font-size:clamp(12px,1.5vw,18px);white-space:nowrap;opacity:0;transition:opacity .3s}
+.alert.on{opacity:1}
+.flow{stroke-dasharray:6 10;animation:mv 1.2s linear infinite}
+@keyframes mv{to{stroke-dashoffset:-32}}
+</style>
+<section class="band">
+  <div class="top">
+    <div>
+      <h1>A Mars base as a supply chain</h1>
+      <p>Each unit shows its live flows per sol (Mars day). Crew demand, recycling rates and waste come from our five articles; break something and watch whether the base lasts until the next cargo ship.</p>
+    </div>
+    <div class="clock"><b id="sol">Sol 0</b><span id="comms">Earth link: 4–24 min signal delay</span></div>
+  </div>
+  <div class="scene">
+    <svg id="scene" viewBox="0 0 1200 640" role="img" aria-label="Cross-section of a buried egg-shaped Mars habitat with live life-support values"></svg>
+    <div class="alert" id="alert"></div>
+  </div>
+</section>
+
+<style>
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:18px;margin-bottom:10px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num{font:900 clamp(32px,4.4vw,52px)/1 Merriweather,serif}
+.lab{font-size:14px;color:var(--mute)}
+.verdict{margin-top:12px;padding:9px 12px;border-radius:8px;font-weight:700;background:#1f3a38;color:var(--tealL)}
+.verdict.bad{background:#4a1f1a;color:#ffb3a5}
+.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.ev button,.ctl button,.pre button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:#2c252e;cursor:pointer;padding:5px 10px;text-align:left}
+.ev button:hover,.ctl button:hover,.pre button:hover{border-color:var(--sand)}
+.ev button:last-child{grid-column:1/-1}.ev button small,.pre button small{display:block;color:var(--mute);font-size:13px;line-height:1.25}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sand);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.ctl button{text-align:center;flex:1 1 70px}
+.on{background:var(--sand)!important;color:#1a1410!important;border-color:var(--sand)!important;font-weight:700}
+.on small{color:#3a2a1a!important}
+.pre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:6px}
+label.sl{display:block;margin-top:10px;font-size:15px}
+label.sl span{float:right;font-weight:700}
+label.sl small{display:block;color:var(--mute);font-size:13px}
+input[type=range]{width:100%;accent-color:var(--sand);height:26px}
+.tg{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.tg input{width:20px;height:20px;accent-color:var(--sand)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="dash">
+    <div class="card">
+      <h2>Can the base wait for the ship?</h2>
+      <div class="big">
+        <div><div class="num" id="auto">–</div><div class="lab">sols of autonomy left</div></div>
+        <div><div class="num" id="ship" style="color:var(--blue)">–</div><div class="lab">sols until next cargo</div></div>
+      </div>
+      <div class="verdict" id="verdict">–</div>
+      <div class="ctl">
+        <button id="play">Pause</button>
+        <button data-sp="0.1">Slow</button><button data-sp="1" class="on">1 sol/s</button><button data-sp="20">20 sol/s</button>
+        <button id="reset">Reset</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Disruptions <span class="lab" style="font:400 14px 'Source Sans 3'">tap to switch on, tap again to fix</span></h2>
+      <div class="ev">
+        <button data-e="scrub">CO₂ scrubber<small>CO₂ climbs, worst at night</small></button>
+        <button data-e="elec">O₂ electrolyser<small>O₂ tank covers the gap</small></button>
+        <button data-e="wrs">Water recycler<small>no water recovered</small></button>
+        <button data-e="algae">Algae culture crash<small>no algae O₂ or food</small></button>
+        <button data-e="blight">Crop blight<small>greenhouse at 30%</small></button>
+        <button data-e="dust">Dust storm<small>~30% sunlight to plants</small></button>
+        <button data-e="leak">Water leak<small>−20 kg water per sol</small></button>
+        <button data-e="ci">Waste compartment<small>C-I stops recycling</small></button>
+        <button data-e="cargo">Resupply stopped<small>launch windows missed</small></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Base design</h2>
+      <div class="pre" id="pre">
+        <button data-p="iss">ISS-style<small>Ewert / Emhof</small></button>
+        <button data-p="sew">Seweryn mine<small>half food grown</small></button>
+        <button data-p="lp">Lunar Palace 365<small>Liu</small></button>
+      </div>
+      <label class="sl">Greenhouse area <span id="vArea"></span><input type="range" id="area" min="0" max="200" step="5"><small id="vAreaNote"></small></label>
+      <div class="tg"><input type="checkbox" id="algae"><label for="algae">Algae photobioreactor (about half the crew O₂, Seweryn)</label></div>
+      <label class="sl">Urine processor recovery <span id="vUr"></span><input type="range" id="ur" min="70" max="98" step="1"><small>Ewert: 85% · ISS today ≈98% (Emhof)</small></label>
+      <label class="sl">Waste compartment C-I (MELiSSA) <span id="vCi"></span><input type="range" id="ci" min="0" max="2" step="1"><small>off · 70% · &gt;90% with add-ons</small></label>
+      <label class="sl">Crew <span id="vCrew"></span><input type="range" id="crew" min="2" max="8" step="1"></label>
+    </div>
+  </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px}
+.res{display:grid;gap:9px}
+.row{display:grid;grid-template-columns:120px minmax(0,1fr) 120px;gap:10px;align-items:center;font-size:15px}
+.bar{height:13px;background:#2c252e;border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;transition:width .2s}
+.row b{text-align:right;white-space:nowrap}
+.fig{position:relative;min-height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.log{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto;font-size:15px}
+.log li{padding:5px 0;border-bottom:1px solid var(--line)}
+.log li span{color:var(--mute);display:inline-block;width:72px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+@media(max-width:520px){.row{grid-template-columns:90px minmax(0,1fr) 96px;font-size:14px}}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="two">
+    <div class="card">
+      <h2>Reserves and cargo</h2>
+      <div class="res" id="res"></div>
+      <p class="lab" id="manifest" style="margin:12px 0 0"></p>
+      <h2 style="margin-top:16px">Log</h2>
+      <ul class="log" id="log"></ul>
+    </div>
+    <div class="card">
+      <h2>Autonomy against the cargo clock</h2>
+      <div class="fig" id="fig"><svg id="chart"></svg></div>
+      <div class="key"><span><i style="background:var(--sand)"></i>sols of autonomy</span><span><i style="background:var(--blue)"></i>sols until next cargo</span><span><i style="background:#ff8a75"></i>cabin CO₂ (ppm ÷ 10)</span></div>
+      <p class="lab" style="margin:8px 0 0">When orange falls below blue, a reserve runs out before the ship lands. The next manifest is sized from measured consumption when the ship launches (the return lane on slide 6), so a failure after launch is not covered.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.src{width:100%;border-collapse:collapse;font-size:15px;margin-top:10px}
+.src th,.src td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.src th{color:var(--mute);font-weight:600}
+.src td:first-child{color:var(--sand);font-weight:700;white-space:nowrap}
+.note{color:var(--mute);font-size:14px;margin-top:12px;max-width:100ch}
+.note a{color:var(--tealL)}
+@media(max-width:600px){.src{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+</style>
+<section class="band" style="padding-top:0">
+  <h2 style="font-size:22px">Where every number comes from</h2>
+  <table class="src stack">
+    <thead><tr><th>Source</th><th>Value used in the model</th><th>Where it shows</th></tr></thead>
+    <tbody>
+      <tr><td>Ewert & Stromgren 2019</td><td>Per person per day: O₂ 0.89 kg, CO₂ 1.08 kg, required water 5.03 kg, recyclable water 5.33 kg, urine 1.40 kg (distillation loses ~15%), food 2.39 kg delivered incl. 0.43 kg packaging</td><td>Crew module, water recovery, food store</td></tr>
+      <tr><td>Seweryn et al. 2024</td><td>Algae reactor gives about half the crew's O₂; 1.5 kg O₂ and 1.88 kg CO₂ per kg algae; soy 70% + algae 30% of grown food; electrolysis splits water 0.889 O₂ : 0.111 H₂</td><td>Algae reactor, electrolysis, "Seweryn mine" preset</td></tr>
+      <tr><td>Lasseur et al. 2010 (MELiSSA)</td><td>Waste compartment C-I degrades ~70% of organic waste, &gt;90% with add-on units</td><td>Waste compartment</td></tr>
+      <tr><td>Liu et al. 2021</td><td>Lunar Palace 365: 4 crew, 120 m² planting, 83% food, 100% O₂ and water, 98.2% closure; 500 m³ volume. If all food is grown inside, plant O₂ covers breathing</td><td>Greenhouse, cabin volume (CO₂ ppm), loop closure, "Lunar Palace" preset</td></tr>
+      <tr><td>Emhof et al. 2026</td><td>655.9 kg C per person-year, 367.5 kg of it polymers; Mars, 4 crew, 1,000 days → 7.2 t C (4.0 t plastic), none can be burnt up on re-entry; ISS water recovery ≈98%, Sabatier O₂ recovery ~50%</td><td>Carbon waste pile, ISS preset</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Mars facts not from our articles: launch window every ~26 months, transit ~7–9 months, signal delay 4–24 min. Our own round assumptions, marked as such: plants and algae photosynthesise only in daylight; a dust storm lets ~30% of sunlight through; a leak loses 20 kg of water per sol; extra losses of 0.5 kg water per person per day (Ewert lists EVA, leaks and downtime as neglected); starting reserves and a 15% manifest margin. Power is not modelled because none of our articles gives power figures. Illustrative model for a presentation, not a research tool; for a research-grade Mars habitat model see <a href="https://ngs.simoc.space/">SIMOC</a> (ngs.simoc.space).</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// ---- values from the articles ----
+const EW={o2:0.89,co2:1.08,wNeed:5.03,wRec:5.33,urine:1.40,food:2.39,pack:0.43}; // Ewert & Stromgren 2019, per person per day
+const SEW={algaeO2Share:0.5,o2PerAlgae:1.5,co2PerAlgae:1.88,elecO2:0.889,algaeFoodShare:0.15};
+const LIU={m2PerPerson:120/4/0.83,vol:500};          // Lunar Palace 365
+const EMH={cTotal:655.9/365,cPoly:367.5/365,cWet:64.8/365}; // kg C per person per day
+const CI=[0,0.70,0.90];                               // MELiSSA C-I
+const CYCLE=769,TRANSIT=230,FIRST=400,EXTRA_W=0.5,PPM_PER_KG=1000/44/(LIU.vol*41.6)*1e6; // ≈1093 ppm per kg CO2 in 500 m3
+const PRESETS={
+  iss:{area:0,algae:false,ur:98,ci:0},
+  sew:{area:55,algae:true,ur:85,ci:1},
+  lp:{area:120,algae:false,ur:98,ci:2}};
+let D={area:55,algae:true,ur:85,ci:1,crew:4},S,acc=0,speed=1,playing=true,hist=[];
+const LEAK=20,DUST_SUN=0.3; // our assumptions: leak 20 kg water/sol; dust storm lets ~30% of sunlight through
+const DIS={
+  scrub:{name:'CO₂ scrubber down',on:'CO₂ scrubber down: only plants and algae remove CO₂, and only in daylight.',off:'CO₂ scrubber repaired.'},
+  elec:{name:'O₂ electrolyser down',on:'O₂ electrolyser down: oxygen gap now drawn from the O₂ tank.',off:'O₂ electrolyser repaired.'},
+  wrs:{name:'Water recycler down',on:'Water recycler down: none of the crew\'s 5.03 kg/person/day is recovered.',off:'Water recycler repaired.'},
+  algae:{name:'Algae culture crash',on:'Algae culture crashed: no O₂ or food from the photobioreactor.',off:'Algae culture restarted.'},
+  ci:{name:'Waste compartment down',on:'MELiSSA C-I down: organic waste no longer recycled, pile grows faster.',off:'Waste compartment back online.'},
+  blight:{name:'Crop blight',on:'Crop blight: greenhouse output down to 30%.',off:'Blight treated: greenhouse regrows ~2% per sol.'},
+  dust:{name:'Dust storm',on:'Dust storm: only ~30% of sunlight reaches the greenhouse and algae.',off:'Dust storm over: full sunlight again.'},
+  leak:{name:'Water leak',on:'Water leak: losing 20 kg of water per sol.',off:'Leak sealed.'},
+  cargo:{name:'Resupply stopped',on:'Resupply stopped: Earth will miss every launch window until this is turned off.',off:'Resupply resumes at the next launch window.'}};
+
+function foodShare(){return Math.min(1,D.area/(LIU.m2PerPerson*D.crew))}
+function sun(){return S.d.dust?DUST_SUN:1}
+// per-sol flows for the current state
+function rates(){
+  const c=D.crew,R={};
+  R.o2Need=c*EW.o2;R.co2Out=c*EW.co2;R.wNeed=c*EW.wNeed;R.foodNeed=c*(EW.food-EW.pack);
+  const fs=foodShare()*S.gh*sun();
+  R.ghFood=R.foodNeed*fs;R.ghO2=R.o2Need*fs;R.ghCO2=R.ghO2*44/32;
+  const aOn=D.algae&&!S.d.algae?sun():0;
+  R.alO2=R.o2Need*SEW.algaeO2Share*aOn;R.alMass=R.alO2/SEW.o2PerAlgae;R.alCO2=R.alMass*SEW.co2PerAlgae;R.alFood=Math.min(R.foodNeed-R.ghFood,R.foodNeed*SEW.algaeFoodShare*aOn);
+  const gap=Math.max(0,R.o2Need-R.ghO2-R.alO2);
+  R.elO2=!S.d.elec&&S.water>1?gap:0;R.elW=R.elO2/SEW.elecO2;
+  R.o2Net=R.ghO2+R.alO2+R.elO2-R.o2Need-0.05*c;
+  R.wRec=S.d.wrs?0:c*(EW.wRec+EW.urine*(D.ur/100-0.85));
+  R.leak=S.d.leak?LEAK:0;
+  R.wNet=R.wRec-R.wNeed-R.elW-EXTRA_W*c-R.leak;
+  R.grown=R.ghFood+R.alFood;R.imp=Math.max(0,R.foodNeed-R.grown)/(EW.food-EW.pack)*EW.food;
+  R.pack=R.imp/EW.food*EW.pack;
+  R.ci=S.d.ci?0:CI[D.ci];
+  R.cWaste=c*EMH.cTotal-c*EMH.cWet*R.ci;
+  R.cPoly=c*EMH.cPoly;
+  R.bioCO2=R.ghCO2+R.alCO2;R.scrubCap=S.d.scrub?0:R.co2Out*2;
+  const reg=Math.min(1,(R.ghO2+R.alO2+R.elO2)/R.o2Need)*R.o2Need+Math.min(R.wRec,R.wNeed)+R.grown;
+  R.closure=reg/(R.o2Need+R.wNeed+R.foodNeed);
+  return R;
+}
+function sync(){S.scrub=!S.d.scrub;S.elec=!S.d.elec;S.wrs=!S.d.wrs;S.dust=S.d.dust?1:0;
+  document.querySelectorAll('[data-e]').forEach(b=>b.classList.toggle('on',!!S.d[b.dataset.e]))}
+function init(keepLog){
+  S={sol:0,hr:0,o2:0,water:0,food:0,d:{},gh:1,conj:0,co2kg:2000/PPM_PER_KG,cabO2:21,
+     ship:FIRST,launched:false,man:null,cC:0,cP:0,dead:false,avg:[]};
+  sync();
+  const R=rates();
+  S.o2=Math.max(250,-R.o2Net*(FIRST+200));S.water=Math.max(2500,-R.wNet*(FIRST+200));S.food=Math.max(300,R.imp*(FIRST+200));S.w0=S.water;
+  S.man={o2:Math.max(0,-R.o2Net)*CYCLE*1.15,water:Math.max(0,-R.wNet)*CYCLE*1.15,food:R.imp*CYCLE*1.15};S.launched=true;
+  hist=[];if(!keepLog)$('log').innerHTML='';log('Base running: '+D.crew+' crew. First cargo manifest fixed, lands sol '+FIRST+'.');
+  render();
+}
+function log(t){const li=document.createElement('li'),s=document.createElement('span');s.textContent='Sol '+S.sol;li.append(s,document.createTextNode(t));$('log').prepend(li)}
+function alertMsg(t){const a=$('alert');a.textContent=t;a.classList.add('on');clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove('on'),2800)}
+function hour(){
+  const R=rates(),h=1/24;
+  const bf=isDay(S.hr)?2:0;
+  S.o2+=(R.o2Net+(R.ghO2+R.alO2)*(bf-1))*h;S.water+=R.wNet*h;S.food+=(-R.imp)*h;S.cC+=R.cWaste*h;S.cP+=R.cPoly*h;
+  const prod=R.co2Out*h,bio=R.bioCO2*bf*h,target=2000/PPM_PER_KG;
+  S.co2kg=Math.max(0.35,S.co2kg+prod-bio);const ex=Math.max(0,S.co2kg-target);S.co2kg-=Math.min(ex,R.scrubCap*h);
+  if(S.o2<0){S.cabO2+=S.o2/600*100;S.o2=0}else if(S.cabO2<21&&S.o2>1){S.cabO2=Math.min(21,S.cabO2+0.5)}
+  S.water=Math.max(0,S.water);S.food=Math.max(0,S.food);
+  if(++S.hr>=24){S.hr=0;sol()}
+  const ppm=S.co2kg*PPM_PER_KG;
+  let why=null;if(ppm>20000)why='CO₂ above 20,000 ppm';else if(S.cabO2<16)why='cabin O₂ below 16%';else if(S.water<=0)why='out of water';else if(S.food<=0)why='out of food';
+  if(why){S.dead=true;log('Mission lost: '+why+'. Crew evacuates.');alertMsg('Mission lost – '+why);playing=false;$('play').textContent='Play'}
+}
+function sol(){
+  S.sol++;
+  const R=rates();S.avg.push(R);if(S.avg.length>60)S.avg.shift();
+  if(S.d.blight)S.gh=0.3;else if(S.gh<1)S.gh=Math.min(1,S.gh+0.02);
+  if(!S.launched&&S.sol>=S.ship-TRANSIT){
+    if(S.d.cargo){S.ship+=CYCLE;log('Launch window missed (resupply stopped). Next landing sol '+S.ship+'.')}
+    else{const n=k=>S.avg.reduce((a,r)=>a+r[k],0)/S.avg.length;
+    S.man={o2:Math.max(0,-n('o2Net'))*CYCLE*1.15,water:Math.max(0,-n('wNet'))*CYCLE*1.15,food:n('imp')*CYCLE*1.15};S.launched=true;
+    log('Cargo launched from Earth. Manifest sized from the last '+S.avg.length+' sols: '+kg(S.man.o2)+' O₂, '+kg(S.man.water)+' water, '+kg(S.man.food)+' food.');}
+  }
+  if(S.sol>=S.ship&&S.launched){
+    S.o2+=S.man.o2;S.water+=S.man.water;S.food+=S.man.food;
+    log('Cargo landed: '+kg(S.man.o2)+' O₂, '+kg(S.man.water)+' water, '+kg(S.man.food)+' food.');alertMsg('Cargo landed');
+    S.ship+=CYCLE;S.launched=false;
+  }
+  const a=autonomy();hist.push([S.sol,Math.min(a,1600),S.ship-S.sol,S.co2kg*PPM_PER_KG/10]);if(hist.length>1600)hist.shift();
+}
+function autonomy(){
+  const R=rates(),t=[];
+  if(R.o2Net<0)t.push(S.o2/-R.o2Net);if(R.wNet<0)t.push(S.water/-R.wNet);if(R.imp>0)t.push(S.food/R.imp);
+  return t.length?Math.min(...t):Infinity;
+}
+function ev(e){
+  if(S.dead)return;
+  if(e==='algae'&&!D.algae){log('There is no algae reactor in this design.');return}
+  if(e==='ci'&&!D.ci){log('The waste compartment is off in this design.');return}
+  if(e==='blight'&&!D.area){log('There is no greenhouse in this design.');return}
+  S.d[e]=!S.d[e];sync();
+  const m=DIS[e];log(S.d[e]?m.on:m.off);alertMsg(S.d[e]?m.name:m.off.replace(/\.$/,''));
+  if(e==='blight'&&S.d.blight)S.gh=0.3;
+  if(e==='cargo'&&S.d.cargo&&S.launched&&S.ship-S.sol<=TRANSIT)log('The cargo already in flight will still land.');
+  if(e==='cargo'&&S.d.cargo&&S.launched&&S.ship-S.sol>TRANSIT){S.launched=false;S.ship+=CYCLE;log('Planned launch cancelled. Next landing sol '+S.ship+'.')}
+  render();
+}
+
+// ---- rendering ----
+const kg=n=>n>=10000?(n/1000).toFixed(1)+' t':Math.round(n).toLocaleString('en')+' kg';
+const k1=n=>n.toFixed(n<10?2:1);
+const big=n=>n===Infinity?'∞':n>=9999?'9,999+':Math.round(n).toLocaleString('en');
+function render(){
+  const R=rates(),a=autonomy(),toShip=S.ship-S.sol;
+  $('sol').textContent='Sol '+S.sol+' · '+String(S.hr).padStart(2,'0')+':00';
+  $('comms').textContent='Earth link: 4–24 min signal delay';
+  $('auto').textContent=big(a);$('auto').style.color=a<toShip?'var(--red)':'var(--sand)';
+  $('ship').textContent=toShip.toLocaleString('en');
+  const v=$('verdict'),ppm=S.co2kg*PPM_PER_KG,act=Object.keys(S.d).filter(k=>S.d[k]).length;
+  if(S.dead){v.textContent='Mission lost – see the log.';v.className='verdict bad'}
+  else if(ppm>5000){v.textContent='CO₂ at '+Math.round(ppm).toLocaleString('en')+' ppm and rising – fix the scrubber now.';v.className='verdict bad'}
+  else if(S.cabO2<20){v.textContent='O₂ tank empty: cabin oxygen falling.';v.className='verdict bad'}
+  else if(a<toShip){v.textContent='At risk: reserves run out '+big(toShip-a)+' sols before the next cargo.';v.className='verdict bad'}
+  else{v.textContent='Holding: reserves last until the next cargo'+(act?' ('+act+' disruption'+(act>1?'s':'')+' active).':'.');v.className='verdict'}
+  const row=(n,w,c,t)=>`<div class="row"><span>${n}</span><div class="bar"><i style="width:${Math.max(0,Math.min(100,w))}%;background:${c}"></i></div><b>${t}</b></div>`;
+  const days=(s,n)=>n<0?s/-n:Infinity;
+  const dO=days(S.o2,R.o2Net),dW=days(S.water,R.wNet),dF=R.imp>0?S.food/R.imp:Infinity;
+  const col=d=>d<toShip?'var(--red)':'var(--tealL)';
+  $('res').innerHTML=row('Oxygen tank',dO/8,col(dO),kg(S.o2)+' · '+big(dO)+' sols')+row('Water tank',dW/8,col(dW),kg(S.water)+' · '+big(dW)+' sols')+
+    row('Food store',dF/8,col(dF),kg(S.food)+' · '+big(dF)+' sols')+row('Water recovered',R.wRec/R.wNeed*100,R.wRec?'var(--blue)':'var(--red)',Math.round(Math.min(1,R.wRec/R.wNeed)*100)+'%')+
+    row('Carbon waste',S.cC/80,'var(--red)',kg(S.cC)+' C');
+  $('manifest').textContent=(S.launched?'Manifest fixed for the cargo landing sol '+S.ship+': ':'Next launch sol '+(S.ship-TRANSIT)+', lands sol '+S.ship+(S.d.cargo?' (resupply stopped)':'')+'. Last manifest: ')+
+    kg(S.man.o2)+' O₂ · '+kg(S.man.water)+' water · '+kg(S.man.food)+' food.';
+  drawScene(R,ppm);drawChart();
+}
+function txt(x,y,t,o={}){return `<text x="${x}" y="${y}" fill="${o.c||'#f1ebe6'}" font-size="${o.s||14}" font-weight="${o.w||400}" text-anchor="${o.a||'start'}">${t}</text>`}
+function card(x,y,title,lines,c){
+  return txt(x,y,title,{w:700,s:15,c:c||'#f1ebe6'})+lines.map((l,i)=>txt(x,y+19*(i+1),l[0],{c:l[1]||'#d6ccc8',s:13.5})).join('');
+}
+function isDay(h){return h>=6&&h<18}
+function daylight(){if(speed>=5)return 0.55;const h=S.hr+0.5;return h<6||h>18?0:Math.min(1,Math.sin(Math.PI*(h-6)/12)*1.6)}
+function mix(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=p(a),B=p(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function drawScene(R,ppm){
+  const s=$('scene'),bad=v=>v?'#3f8f8f':'#e0553f';
+  const fly=S.ship-S.sol<=TRANSIT,tt=fly?Math.max(0,Math.min(1,1-(S.ship-S.sol)/TRANSIT)):0;
+  const P=t=>[(1-t)**2*92+2*(1-t)*t*650+t**2*1090,(1-t)**2*72+2*(1-t)*t*-20+t**2*186];
+  const [sx,sy]=P(tt);
+  const ppmC=ppm>5000?'#ff8a75':ppm>3000?'#e8a33d':'#9be0a0';
+  const dl=daylight(),light=sun()*dl, gh=D.area>0, tl=speed>=5;
+  const sunT=(S.hr+0.5-6)/12,sunX=100+sunT*1000,sunY=185-Math.sin(Math.PI*Math.max(0,Math.min(1,sunT)))*150;
+  const back=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#0e0c13" opacity="${0.15+0.55*dl}"/>`;
+  const egg=(cx,cy,rx,ry)=>{const t=cy-ry,b=cy+ry;return `M${cx} ${t} C${cx+rx*0.85} ${t} ${cx+rx*1.05} ${cy-ry*0.2} ${cx+rx} ${cy+ry*0.15} C${cx+rx*0.95} ${cy+ry*0.7} ${cx+rx*0.5} ${b} ${cx} ${b} C${cx-rx*0.5} ${b} ${cx-rx*0.95} ${cy+ry*0.7} ${cx-rx} ${cy+ry*0.15} C${cx-rx*1.05} ${cy-ry*0.2} ${cx-rx*0.85} ${t} ${cx} ${t}Z`};
+  const shell='fill="#d9d4d0" fill-opacity=".1" stroke="#e8e2dc" stroke-width="3"',shellR='fill="#e0553f" fill-opacity=".12" stroke="#e0553f" stroke-width="3"';
+  const wFrac=Math.max(0,Math.min(1,S.water/(S.w0*1.3)));
+  const crew=Array.from({length:Math.min(D.crew,8)},(_,i)=>`<g transform="translate(${372+(i%4)*18},${i<4?318:296})"><circle r="4.5" cy="-11" fill="#f1ebe6"/><rect x="-4.5" y="-6" width="9" height="13" rx="4" fill="#f1ebe6"/></g>`).join('');
+  const pile=Math.min(34,6+S.cC/80);
+  s.innerHTML=`
+  <defs><radialGradient id="e"><stop offset="0" stop-color="#9fd0ff"/><stop offset="1" stop-color="#2b5fa8"/></radialGradient>
+  <radialGradient id="sun"><stop offset="0" stop-color="#fff6e0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2418"/><stop offset="1" stop-color="#1c0e0a"/></linearGradient>
+  <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4a2c"/><stop offset="1" stop-color="#5a2e1c"/></linearGradient>
+  <radialGradient id="ice"><stop offset="0" stop-color="#e6f2ff"/><stop offset="1" stop-color="#7fa8d6" stop-opacity="0"/></radialGradient></defs>
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#0e0c13',S.dust>0?'#8a5a3c':'#b9835a',dl)}"/><stop offset="1" stop-color="${mix('#2a1a1e',S.dust>0?'#a8714a':'#e0b083',dl)}"/></linearGradient></defs>
+  <rect width="1200" height="200" fill="url(#sky)"/>
+  ${Array.from({length:46},(_,i)=>`<circle cx="${(i*131)%1200}" cy="${(i*41)%170}" r="${i%4?0.8:1.4}" fill="#fff" opacity="${(0.5*(1-dl)).toFixed(2)}"/>`).join('')}
+  ${!tl&&isDay(S.hr)?`<circle cx="${sunX}" cy="${sunY}" r="${30+50*light}" fill="url(#sun)"/><circle cx="${sunX}" cy="${sunY}" r="9" fill="#fffaf0" opacity="${0.4+0.6*light}"/>`:''}
+  ${txt(1185,22,tl?'time-lapse':(isDay(S.hr)?'Day':'Night')+' · '+String(S.hr).padStart(2,'0')+':00',{a:'end',s:13,w:700,c:'#f1ebe6'})}
+  ${!tl&&!isDay(S.hr)?txt(1185,40,'plants and algae not photosynthesising',{a:'end',s:12,c:'#f0c08a'}):''}
+  ${back(10,28,275,142)}<circle cx="60" cy="70" r="30" fill="url(#e)"/>${txt(60,120,'Earth',{a:'middle',c:'#cfe3ff'})}
+  ${txt(20,142,S.d.cargo?'Resupply stopped':'Cargo window every 26 months',{s:13,c:'#9fc6f0'})}
+  ${txt(20,160,fly?'In flight → lands sol '+S.ship:'Next launch sol '+(S.ship-TRANSIT)+' · lands sol '+S.ship,{s:13,c:'#9fc6f0'})}
+  <path d="M92 72 Q650 -20 1090 186" fill="none" stroke="#0e0c13" stroke-width="6" opacity="${0.15+0.35*dl}"/><path d="M92 72 Q650 -20 1090 186" fill="none" stroke="#8fc3ff" stroke-width="2.5" stroke-dasharray="7 6"/>
+  ${fly?`<g transform="translate(${sx},${sy})"><circle r="8" fill="#5aa0e6"/><circle r="14" fill="none" stroke="#5aa0e6" opacity=".45"/></g>`:''}
+  <!-- ground and crater -->
+  <rect x="0" y="198" width="1200" height="380" fill="url(#soil)"/>
+  <path d="M250 200 C300 470 900 470 950 200Z" fill="url(#fill)" opacity=".85"/>
+  <path d="M0 198 H250 C300 470 900 470 950 198 H1200" fill="none" stroke="#c98a62" stroke-width="1.5" stroke-dasharray="5 6" opacity=".7"/>
+  <path d="M230 200 C330 186 420 168 600 162 C780 168 880 184 980 200Z" fill="#a35a36"/>
+  <path d="M230 200 C330 186 420 168 600 162 C780 168 880 184 980 200" fill="none" stroke="#d99a6c" stroke-width="2"/>
+  ${txt(300,224,'piled-up regolith (radiation shield)',{s:12,c:'#e8c2a6'})}${txt(255,452,'original crater',{s:12,c:'#c98a62'})}
+  <path d="M980 200 L1110 198" stroke="#d99a6c" stroke-width="2"/>${txt(985,190,'regolith ramp',{s:12,c:'#e8c2a6'})}
+  <rect x="1070" y="190" width="70" height="8" fill="#6b5a55"/>${txt(1105,214,'landing pad',{s:11,a:'middle',c:'#b3a7a3'})}
+  ${S.dust>0?'<rect width="1200" height="200" fill="#b8642e" opacity=".35"/>':''}
+  <!-- mirror tower -->
+  <path d="M580 164 L592 98 M620 164 L608 98 M580 164 L608 98 M620 164 L592 98 M584 140 L616 140 M588 118 L612 118" stroke="#e8e2dc" stroke-width="2" fill="none"/>
+  <path d="M574 96 L632 78" stroke="#f4efe9" stroke-width="5"/>
+  ${back(632,96,200,40)}${txt(640,112,'turning mirror',{s:12,c:'#e8e2dc'})}${txt(640,128,'sunlight into the greenhouse',{s:12,c:'#f0c08a'})}
+  ${[[-30,0],[0,0],[30,0]].map(([d])=>`<line x1="${603+d/3}" y1="90" x2="${600+d}" y2="215" stroke="#f0c08a" stroke-width="2" opacity="${0.6*light*(gh?1:0.3)}"/>`).join('')}
+  <rect x="590" y="164" width="20" height="34" fill="#3a2f36" stroke="#e8e2dc"/>
+  <!-- ring corridors -->
+  <path d="M455 305 H505 M695 305 H745 M415 360 V385 M785 360 V385" stroke="#e8e2dc" stroke-width="7" stroke-opacity=".35"/>
+  <path class="flow" d="M455 305 H505 M695 305 H745" stroke="#6fc3bd" stroke-width="2" fill="none"/>
+  <!-- central egg -->
+  <path d="${egg(600,335,100,135)}" ${shell}/>
+  ${gh?[230,256,282].map((y,i)=>`<line x1="${528+i*-4}" x2="${672+i*4}" y1="${y}" y2="${y}" stroke="#9be0a0" stroke-width="6" stroke-dasharray="7 4" opacity="${0.25+0.75*S.gh}"/><line x1="${528+i*-4}" x2="${672+i*4}" y1="${y+5}" y2="${y+5}" stroke="#e8e2dc" stroke-width="1.5"/>`).join(''):txt(600,262,'no greenhouse',{a:'middle',s:12,c:'#b3a7a3'})}
+  ${txt(600,216,'greenhouse',{a:'middle',s:12.5,w:700})}
+  <line x1="510" x2="690" y1="300" y2="300" stroke="#e8e2dc" stroke-width="1.5"/>
+  ${[['CO₂','scrub',S.scrub,522],['O₂','electrolysis',S.elec,574],['H₂O','recovery',S.wrs,626]].map(([a,b,ok,x])=>`<rect x="${x}" y="318" width="50" height="44" rx="5" fill="#1d2a2a" stroke="${bad(ok)}" stroke-width="2.5"/>${txt(x+25,337,a,{a:'middle',s:12,w:700})}${txt(x+25,352,b,{a:'middle',s:9.5})}`).join('')}
+  ${txt(600,312,'tech floor',{a:'middle',s:11,c:'#b3a7a3'})}
+  <line x1="515" x2="685" y1="376" y2="376" stroke="#e8e2dc" stroke-width="1.5"/>
+  <path d="M${545-0} ${450-60*wFrac} H655 V452 C640 462 560 462 545 452Z" fill="#5aa0e6" opacity=".55"/>
+  ${txt(600,398,'water reservoir '+kg(S.water),{a:'middle',s:11.5,c:'#cfe3ff'})}
+  <line x1="600" y1="470" x2="600" y2="548" stroke="#e8743d" stroke-width="5"/><line x1="600" y1="470" x2="600" y2="548" stroke="#ffd2b0" stroke-width="1.5"/>
+  <ellipse cx="600" cy="560" rx="90" ry="20" fill="url(#ice)"/>${txt(612,520,'drill to subsurface ice',{s:11,c:'#cfe3ff'})}
+  <!-- side eggs -->
+  <path d="${egg(415,300,48,62)}" ${shell}/>${txt(415,268,'quarters',{a:'middle',s:11.5,w:700})}${crew}
+  <path d="${egg(415,425,40,48)}" ${S.d.algae&&D.algae?shellR:shell}/>
+  ${[0,1,2].map(i=>`<rect x="${399+i*12}" y="${408}" width="8" height="38" rx="4" fill="${D.algae?(S.d.algae?'#5a4a2a':'#2f7d55'):'#2c252e'}" stroke="#7fd19b" opacity="${D.algae?1:0.4}"/>`).join('')}${txt(415,400,'algae',{a:'middle',s:11,w:700})}
+  <path d="${egg(785,300,48,62)}" ${shell}/>${txt(785,268,'storage',{a:'middle',s:11.5,w:700})}
+  ${[['O₂','#6fc3bd',757],['H₂O','#5aa0e6',777],['food','#d9822b',797]].map(([n,c,x])=>`<rect x="${x}" y="280" width="16" height="44" rx="7" fill="#2c252e" stroke="${c}" stroke-width="2"/>`).join('')}
+  <path d="${egg(785,425,40,48)}" ${S.d.ci&&D.ci?shellR:shell}/>${txt(785,412,'waste C-I',{a:'middle',s:11,w:700})}${txt(785,428,R.ci?Math.round(R.ci*100)+'%':(D.ci?'DOWN':'off'),{a:'middle',s:11,c:S.d.ci&&D.ci?'#ff8a75':'#f1ebe6'})}
+  <path d="M760 462 Q785 ${462-pile} 810 462Z" fill="#6b5a55" stroke="#b5523b"/>
+  <!-- live value cards -->
+  ${card(20,236,'Crew of '+D.crew+' (Ewert)',[['breathes '+k1(R.o2Need)+' kg O₂/sol','#9be0d8'],['exhales '+k1(R.co2Out)+' kg CO₂/sol','#f3c98a'],['uses '+k1(R.wNeed)+' kg water/sol','#9fc6f0'],['eats '+k1(R.foodNeed)+' kg food/sol','#f0c08a']])}
+  ${card(20,350,'Algae reactor (Seweryn)',D.algae&&S.d.algae?[['culture crashed','#ff8a75'],['O₂ +0 kg/sol','#ff8a75']]:D.algae?[['O₂ +'+k1(R.alO2)+' kg/sol','#9be0d8'],['CO₂ −'+k1(R.alCO2)+' kg/sol','#f3c98a'],['biomass '+k1(R.alMass)+' kg/sol']]:[['off','#b3a7a3']])}
+  ${card(20,446,'Tech floor',[['scrubber '+(S.scrub?'OK':'DOWN'),S.scrub?'#9be0a0':'#ff8a75'],['electrolysis O₂ +'+k1(R.elO2)+' kg/sol',S.elec?'#9be0d8':'#ff8a75'],['  uses '+k1(R.elW)+' kg water'],['water back '+k1(R.wRec)+' kg/sol',S.wrs?'#9fc6f0':'#ff8a75']])}
+  ${back(292,72,215,98)}${card(302,92,'Greenhouse · '+D.area+' m² (Liu)',[['food '+k1(R.ghFood)+' kg/sol','#f0c08a'],['O₂ +'+k1(R.ghO2)+' kg/sol','#9be0d8'],['CO₂ −'+k1(R.ghCO2)+' kg/sol','#f3c98a'],['health '+Math.round(S.gh*100)+'%'+(S.dust>0?' · low light':'')]])}
+  ${card(985,252,'Storage',[[kg(S.o2)+' O₂','#9be0d8'],[kg(S.water)+' water','#9fc6f0'],[kg(S.food)+' food','#f0c08a'],[S.d.leak?'leaking 20 kg water/sol':'no leaks',S.d.leak?'#ff8a75':'#d6ccc8']])}
+  ${card(985,370,'Waste (Emhof)',[['carbon '+kg(S.cC),'#ffb3a5'],['plastic '+kg(S.cP),'#ffb3a5'],['no burn-up on Mars'],['packaging '+k1(R.pack)+' kg/sol']],'#ffb3a5')}
+  <!-- HUD -->
+  <rect x="0" y="572" width="1200" height="68" fill="#0e0c13" opacity=".8"/>
+  ${[['Cabin CO₂',Math.round(ppm).toLocaleString('en')+' ppm',ppmC],['Cabin O₂',S.cabO2.toFixed(1)+'%',S.cabO2<19?'#ff8a75':'#9be0d8'],['Water recovered',Math.round(Math.min(1,R.wRec/R.wNeed)*100)+'%',R.wRec?'#9fc6f0':'#ff8a75'],['Loop closure',Math.round(R.closure*100)+'%','#f1ebe6'],['Food grown',Math.round(R.grown/R.foodNeed*100)+'%','#f0c08a'],['Imported food',k1(R.imp)+' kg/sol','#f0c08a']].map(([l,v,c],i)=>txt(40+i*192,594,l,{s:13,c:'#b3a7a3'})+txt(40+i*192,624,v,{s:22,w:700,c})).join('')}
+  `;
+}
+const fig=$('fig');
+function drawChart(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||hist.length<2){s.innerHTML='';return}
+  const mx=Math.max(900,...hist.map(h=>Math.max(h[1],h[2],h[3]))),x0=hist[0][0],x1=hist[hist.length-1][0];
+  const X=v=>44+(W-54)*(v-x0)/Math.max(1,x1-x0),Y=v=>H-24-(H-34)*Math.min(v,mx)/mx;
+  const line=i=>hist.map((h,j)=>(j?'L':'M')+X(h[0]).toFixed(1)+' '+Y(h[i]).toFixed(1)).join('');
+  const ticks=[0,mx/2,mx].map(v=>`<text x="38" y="${Y(v)+4}" text-anchor="end" fill="#b3a7a3" font-size="12">${Math.round(v)}</text><line x1="44" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3a3139"/>`).join('');
+  s.innerHTML=ticks+`<path d="${line(3)}" fill="none" stroke="#ff8a75" stroke-width="1.5" stroke-dasharray="4 4"/><path d="${line(2)}" fill="none" stroke="#5aa0e6" stroke-width="2"/><path d="${line(1)}" fill="none" stroke="#d9822b" stroke-width="2.5"/>
+  <text x="${W-10}" y="${H-6}" text-anchor="end" fill="#b3a7a3" font-size="12">sol ${x1}</text>`;
+}
+const ro=new ResizeObserver(drawChart);ro.observe(fig);
+
+function syncUI(){
+  $('area').value=D.area;$('algae').checked=D.algae;$('ur').value=D.ur;$('ci').value=D.ci;$('crew').value=D.crew;
+  $('vArea').textContent=D.area+' m²';$('vAreaNote').textContent='grows '+Math.round(foodShare()*100)+'% of food for '+D.crew+' crew (Lunar Palace 365: 120 m² → 83% for 4)';
+  $('vUr').textContent=D.ur+'%';$('vCi').textContent=['off','70%','>90%'][D.ci];$('vCrew').textContent=D.crew;
+  document.querySelectorAll('[data-p]').forEach(b=>{const p=PRESETS[b.dataset.p];b.classList.toggle('on',p.area===D.area&&p.algae===D.algae&&p.ur===D.ur&&p.ci===D.ci)});
+}
+function loop(){if(playing&&!S.dead){acc+=speed*24/10;let n=Math.floor(acc);acc-=n;while(n--&&!S.dead)hour();render()}}
+document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>ev(b.dataset.e));
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{Object.assign(D,PRESETS[b.dataset.p]);syncUI();playing=true;$('play').textContent='Pause';init()});
+$('play').onclick=()=>{if(S.dead)return;playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+$('reset').onclick=()=>{playing=true;$('play').textContent='Pause';init()};
+[['area',v=>D.area=+v],['ur',v=>D.ur=+v],['ci',v=>D.ci=+v],['crew',v=>D.crew=+v]].forEach(([i,fn])=>$(i).oninput=()=>{fn($(i).value);syncUI();init()});
+$('algae').onchange=()=>{D.algae=$('algae').checked;syncUI();init()};
+syncUI();init();setInterval(loop,100);
+}
+</script>
+</body>
+</html>
